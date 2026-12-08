@@ -553,6 +553,12 @@ main { flex: 1; }
 @keyframes lab-wave-drift { from { transform: translate3d(-18px, -8px, 0) rotate(-2deg); } to { transform: translate3d(28px, 16px, 0) rotate(2deg); } }
 @keyframes lab-ambient-shift { from { background-position: 8% 30%, 94% 78%, 45% 50%; } to { background-position: 22% 14%, 76% 58%, 56% 48%; } }
 .lab-hero-copy, .lab-hero-note { position: relative; z-index: 1; }
+.lab-director { position: relative; z-index: 1; align-self: end; width: 440px; max-width: calc(100% + 110px); margin: -35px 0 -92px -55px; }
+.lab-director img { display: block; width: 100%; height: auto; }
+.lab-director figcaption { position: absolute; right: 12px; bottom: 35px; padding: 15px 22px; border-left: 2px solid #b6bdff; background: rgba(9, 19, 49, .92); color: #fff; }
+.lab-director figcaption > span { display: block; margin-bottom: 6px; color: #d7e1ff; font-size: 13px; }
+.lab-director figcaption strong { font-size: 27px; letter-spacing: .05em; }
+.lab-director figcaption small { margin-left: 6px; font-size: 15px; font-weight: 500; letter-spacing: 0; }
 .lab-hero-copy > *, .lab-hero-note { opacity: 0; filter: blur(7px); transform: translate3d(0, 30px, 0); transition: opacity .72s cubic-bezier(.2, .75, .2, 1), transform .82s cubic-bezier(.2, .75, .2, 1), filter .72s ease; }
 .lab-hero.is-visible .lab-hero-copy > *, .lab-hero.is-visible .lab-hero-note { opacity: 1; filter: blur(0); transform: translate3d(0, 0, 0); }
 .lab-hero-copy > .lab-kicker { transition-delay: .05s; }
@@ -698,6 +704,7 @@ main { flex: 1; }
   .lab-nav { gap: 28px; }
   .lab-nav a { font-size: 14px; }
   .lab-hero { grid-template-columns: 1fr; gap: 24px; }
+  .lab-director { justify-self: center; width: 380px; max-width: 100%; margin: 0 0 -66px; }
   .lab-hero-note { max-width: 420px; }
   .lab-theme-grid { grid-template-columns: repeat(2, 1fr); }
   .lab-research-grid { grid-template-columns: 1fr; }
@@ -759,7 +766,9 @@ main { flex: 1; }
   .lab-page-content { width: calc(100% - 32px); padding: 28px 0 74px; }
   .lab-page-content-home { padding-top: 0; }
   .lab-hero { min-height: 0; padding: 44px 25px; }
-  .lab-hero h1 { font-size: 40px; }
+  .lab-director { width: 320px; margin-bottom: -44px; }
+  .lab-director figcaption { right: 0; bottom: 20px; padding: 12px 16px; }
+  .lab-hero h1 { font-size: 40px; word-break: keep-all; }
   .lab-hero-wave { width: 410px; height: 390px; opacity: .34; }
   .lab-hero-wave i { width: 400px; height: 345px; }
   .lab-hero-wave-left { top: -205px; left: 1%; }
