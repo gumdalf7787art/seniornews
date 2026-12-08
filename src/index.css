@@ -553,7 +553,7 @@ main { flex: 1; }
 @keyframes lab-wave-drift { from { transform: translate3d(-18px, -8px, 0) rotate(-2deg); } to { transform: translate3d(28px, 16px, 0) rotate(2deg); } }
 @keyframes lab-ambient-shift { from { background-position: 8% 30%, 94% 78%, 45% 50%; } to { background-position: 22% 14%, 76% 58%, 56% 48%; } }
 .lab-hero-copy, .lab-hero-note { position: relative; z-index: 1; }
-.lab-director { position: relative; z-index: 1; align-self: end; width: 440px; max-width: calc(100% + 110px); margin: -35px 0 -92px -55px; }
+.lab-director { position: relative; z-index: 1; align-self: end; width: 520px; max-width: calc(100% + 190px); margin: -35px 0 -92px -95px; }
 .lab-director img { display: block; width: 100%; height: auto; }
 .lab-director figcaption { position: absolute; right: 12px; bottom: 35px; padding: 15px 22px; border-left: 2px solid #b6bdff; background: rgba(9, 19, 49, .92); color: #fff; }
 .lab-director figcaption > span { display: block; margin-bottom: 6px; color: #d7e1ff; font-size: 13px; }
