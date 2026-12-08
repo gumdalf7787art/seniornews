@@ -235,7 +235,7 @@ export default function NewsLayout({ user }) {
             <div className="footer-meta desktop-footer-meta">
               {footerInfoLines.map((line) => <p key={line}>{line}</p>)}
             </div>
-            <details className="mobile-footer-details">
+            <details className="mobile-footer-details" open>
               <summary>사업자·매체 정보 보기</summary>
               <div className="footer-meta">
                 {footerInfoLines.map((line) => <p key={line}>{line}</p>)}
@@ -277,8 +277,10 @@ export default function NewsLayout({ user }) {
 }
 
 const footerInfoLines = [
-  '법인명: (주)메디프라퍼 | 주소: 서울특별시 동대문구 망우로 60, 6층 (휘경동, 금자탑빌딩)',
-  '대표전화: 02-1234-1234 | 대표이메일: contact@mediproper.com | 팩스: 02-5678-5678',
-  '제호: 시니어 라이프 뉴스 | 등록번호: 서울 아 ***** | 등록일: 2026-00-00 | 최초발행일: 2026-09-16',
-  '발행인: 이재현 | 편집인: 김덕규 | 청소년보호책임자: 김덕규 | 시니어라이프연구소 소장: 민성기',
+  '제호: 시니어라이프뉴스 | 인터넷신문 등록번호: 서울, 아56893',
+  '등록일: 2026년 11월 27일 | 최초발행일: 2026년 9월 16일',
+  '발행인: 주식회사 메디프라퍼 이재현 | 편집인: 김덕규',
+  '발행소: (02496) 서울특별시 동대문구 망우로 60, 6층 (휘경동)',
+  '대표전화: 010-4066-0052 | 대표이메일: contact@mediproper.com',
+  '청소년보호책임자: 김덕규 | 시니어라이프연구소 소장: 민성기',
 ];
