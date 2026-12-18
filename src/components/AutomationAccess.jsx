@@ -8,7 +8,7 @@ export default function AutomationAccess() {
     <button type="button" onClick={load}>연결 요청 확인</button>
     <label htmlFor="pair-code">이 대화에 표시된 연결 ID</label><input id="pair-code" value={code} onChange={e=>setCode(e.target.value.trim())} autoComplete="off" />
     <p role="status">{message}</p>
-    {rows.map(r=><section key={r.id}><strong>{r.name}</strong><p>연결 ID: {r.id}</p><p>권한: 기사 조회·초안 저장·{r.name.startsWith('MCP · ') ? '' : '이미지 업로드·'}검수 후 즉시 자동 공개</p>{!r.name.startsWith('MCP · ') && r.approved_at && !r.revoked_at && <button type="button" onClick={()=>act(r.scopes.includes('articles:delete')?'disable-delete':'enable-delete',r.id)}>{r.scopes.includes('articles:delete')?'기사 삭제 권한 해제':'이 연결에 기사 영구 삭제 허용'}</button>}<p>만료: {r.expires_at || '기한 없음'}</p>
+    {rows.map(r=><section key={r.id}><strong>{r.name}</strong><p>연결 ID: {r.id}</p><p>권한: 기사 조회·초안 저장·이미지 업로드·발행본 수정·보관 및 복원·검수 후 즉시 자동 공개</p>{r.approved_at && !r.revoked_at && <button type="button" onClick={()=>{const enabled=r.scopes.includes('articles:delete');if(enabled||window.confirm(r.name+' 연결에 기사 영구 삭제 권한을 허용하시겠습니까?'))act(enabled?'disable-delete':'enable-delete',r.id)}}>{r.scopes.includes('articles:delete')?'기사 삭제 권한 해제':'이 연결에 기사 영구 삭제 허용'}</button>}<p>만료: {r.expires_at || '기한 없음'}</p>
       {r.revoked_at?<p>해제됨</p>:r.approved_at?<button type="button" onClick={()=>act('revoke',r.id)}>이 연결 해제</button>:<button type="button" disabled={code!==r.id||Date.parse(r.pair_expires_at)<Date.now()} onClick={()=>act('approve',r.id)}>이 PC 연결 승인</button>}
     </section>)}
   </details>;

@@ -1,3 +1,4 @@
+import { revise } from '../../../shared/news-revision.js'
 import { editArticleImages } from '../../../shared/article-images.js';
 import { json, requireUser, verifyMutationRequest, audit, AUTOMATION_USER } from '../utils/auth.js';
 import { onRequestPost as createArticle } from '../admin/articles/index.js';
@@ -35,9 +36,9 @@ async function owned(context,key,id) {
   const a = await context.env.DB.prepare("SELECT * FROM articles WHERE id=? AND author_id=? AND slug LIKE 'newsroom-%'").bind(Number(id),key.approved_by).first();
   return a;
 }
-async function mediaUpload(context,key) {
+async function mediaUpload(context,key,form) {
   if (!context.env.BUCKET || !context.env.PUBLIC_MEDIA_URL) return failure('이미지 저장소 설정 필요',503);
-  const f = await context.request.formData(); const file=f.get('file'),alt=String(f.get('alt')||'').trim();
+  const f = form || await context.request.formData(); const file=f.get('file'),alt=String(f.get('alt')||'').trim();
   if (!file || typeof file.arrayBuffer!=='function' || !alt || file.size===0 || file.size>10*1024*1024) return failure('이미지 파일(10MB 이하)·ALT 필요');
   const exts={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
   if (!exts[file.type]) return failure('PNG/JPG/WEBP만 허용');
@@ -103,7 +104,25 @@ export async function onRequest(context) {
     if(![SCOPES, SCOPES + ' articles:delete'].includes(key.scopes))return failure('권한 범위 오류',403);
     const user={id:key.approved_by,role:'admin',status:'active'};
     if(path[0]==='categories'&&method==='GET')return json({categories:(await context.env.DB.prepare('SELECT id,name,slug FROM categories WHERE is_active=1 ORDER BY display_order').all()).results});
-    if(path[0]==='media'&&method==='POST')return mediaUpload(context,key);
+    if(path[0]==='media'&&method==='POST'){
+      if(context.request.headers.get('content-type')?.startsWith('application/json')){
+        const {base64,alt}=await context.request.json()
+        if(typeof base64!=='string'||base64.length>13981016||typeof alt!=='string'||alt.length>1000)return failure('이미지 크기 또는 설명 확인 필요')
+        const binary=atob(base64),bytes=new Uint8Array(binary.length)
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+        const type=bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp'
+        const form=new FormData()
+        form.set('alt',alt)
+        form.set('file',new Blob([bytes],{type}),'image')
+        return mediaUpload(context,key,form)
+      }
+      return mediaUpload(context,key)
+    }
+    if(path[0]==='search'&&method==='GET'){
+      const q=new URL(context.request.url).searchParams.get('q')||''
+      const rows=await context.env.DB.prepare("SELECT id,title,slug,status,published_at FROM articles WHERE (status='published' AND published_at<=CURRENT_TIMESTAMP OR author_id=? AND slug LIKE 'newsroom-%' AND status IN ('draft','archived')) AND instr(lower(title),lower(?))>0 ORDER BY updated_at DESC LIMIT 30").bind(key.approved_by,q).all()
+      return json({articles:rows.results})
+    }
     if(path[0]!=='articles')return failure('경로 없음',404);
     if(method==='GET'){
       if(path[1]){const a=await owned(context,key,path[1]);return a?json({article:a,content_hash:await articleHash(a)}):failure('기사 없음',404);}
@@ -126,6 +145,25 @@ export async function onRequest(context) {
     }
     const a=await owned(context,key,path[1]);if(!a)return failure('기사 없음',404);
     if(d.expected_hash!==await articleHash(a))return failure('원고가 변경되었습니다. 다시 검토하세요',409);
+    if (method==='POST' && path.length===3 && ['archive','restore'].includes(path[2])) {
+      const archive=path[2]==='archive'
+      if(d.confirm_slug!==a.slug|| (archive?a.status==='archived':a.status!=='archived')) return failure('주소 또는 보관 상태 확인 필요',409)
+      const status=archive?'archived':'draft'
+      const result=await context.env.DB.prepare("UPDATE articles SET status=?,scheduled_at=NULL,updated_at=strftime('%Y-%m-%d %H:%M:%f','now') WHERE id=? AND author_id=? AND updated_at=? AND body_json=? AND status=?")
+        .bind(status,a.id,user.id,a.updated_at,a.body_json,a.status).run()
+      if(result.meta.changes!==1)return failure('동시 변경 감지',409)
+      await audit(context.env,user.id,'api_'+path[2],'article',a.id,{key_id:key.id,previous_hash:d.expected_hash})
+      return json({success:true,id:a.id,status})
+    }
+    if (method==='PATCH' && path.length===3 && path[2]==='revision') {
+      let change
+      try{ change=revise(a,d.patch) } catch(e){ return failure(e.message,400) }
+      const result=await context.env.DB.prepare("UPDATE articles SET title=?,summary=?,body_text=?,body_json=?,updated_at=strftime('%Y-%m-%d %H:%M:%f','now') WHERE id=? AND author_id=? AND updated_at=? AND body_json=? AND status=? AND title=? AND summary=?")
+        .bind(change.title,change.summary,change.body,change.doc,a.id,user.id,a.updated_at,a.body_json,a.status,a.title,a.summary).run()
+      if(result.meta.changes!==1)return failure('동시 변경 감지',409)
+      await audit(context.env,user.id,'api_revision','article',a.id,{key_id:key.id,previous_hash:d.expected_hash,fields:Object.keys(d.patch)})
+      return json({success:true,id:a.id,status:a.status})
+    }
     if (method === 'PATCH' && path.length === 3 && path[2] === 'images') {
       let change;
       try { change = editArticleImages(a,d); } catch (error) { return failure(error.message,400); }

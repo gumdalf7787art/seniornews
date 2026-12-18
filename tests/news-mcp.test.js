@@ -13,7 +13,7 @@ test('MCP OAuth, editorial flow, rotation and revocation '+redirect_uri,async()=
   const db=new DatabaseSync(':memory:')
   db.exec(readFileSync('schema.sql','utf8'))
   db.exec("INSERT INTO users(email,name,role) VALUES('a@example.org','test','admin')")
-  const env={JWT_SECRET:'local-fixture',DB:{
+  const env={PUBLIC_MEDIA_URL:'https://media.example.org',BUCKET:{put:async()=>{}},JWT_SECRET:'local-fixture',DB:{
     prepare(sql){
       let args=[]
       const q=db.prepare(sql)
@@ -49,7 +49,7 @@ test('MCP OAuth, editorial flow, rotation and revocation '+redirect_uri,async()=
     const {result}=await (await rpc('tools/call',{name,arguments:args})).json()
     return result.isError?false:JSON.parse(result.content[0].text)
   }
-  assert.equal((await (await rpc('tools/list')).json()).result.tools.length,5)
+  assert.equal((await (await rpc('tools/list')).json()).result.tools.length,11)
   assert.ok((await call('news_categories')).categories.length)
   const draft={external_id:'demo-123',title:'제목',summary:'요약',body:'자료'.repeat(800),category:'health',sources:['https://example.org']}
   const article=await call('news_draft',draft)
@@ -67,6 +67,38 @@ test('MCP OAuth, editorial flow, rotation and revocation '+redirect_uri,async()=
   assert.equal((await call('news_publish',publish)).url,site+'/article/newsroom-mcp-demo-123')
   assert.equal((await call('news_read',{id})).status,'published')
   assert.equal(await call('news_publish',publish),false)
+  const live=await call('news_read',{id})
+  const target=r=>({id,expected_hash:r.content_hash,confirm_live:true})
+  assert.equal(await call('news_edit',{id,expected_hash:live.content_hash,title:'승인 누락'}),false)
+  assert.equal(await call('news_upload',{base64:'YWJj',alt:'invalid'}),false)
+  const upload=await call('news_upload',{base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=',alt:'AI 이미지'})
+  assert.ok(upload.url)
+  const image={url:upload.url,alt:'AI 이미지',caption:'AI 생성 이미지',kind:'ai'}
+  const added=await call('news_images',{...target(live),hero:image,operations:[{action:'insert',index:0,image}]})
+  assert.equal(added.image_url,image.url)
+  assert.equal(added.blocks[0].image.src,image.url)
+  assert.equal(await call('news_edit',{...target(live),title:'stale'}),false)
+  assert.equal(await call('news_edit',{...target(added),body:'overwrite'}),false)
+  const changed=await call('news_edit',{...target(added),title:'정정',paragraphs:[{index:1,text:'정정 본문'}]})
+  assert.equal(changed.body_text,'정정 본문')
+  assert.equal(changed.status,'published')
+  assert.equal(changed.url,live.url)
+  assert.equal(changed.blocks[0].image.src,image.url)
+  const removed=await call('news_images',{...target(changed),remove_hero:true,operations:[{action:'remove',index:0}]})
+  assert.equal(removed.image_url,null)
+  assert.equal(removed.blocks.length,1)
+  const confirm=r=>({id,expected_hash:r.content_hash,confirm_slug:r.slug})
+  const archived=await call('news_archive',confirm(removed))
+  assert.equal(archived.status,'archived')
+  const restored=await call('news_restore',confirm(archived))
+  assert.equal(restored.status,'draft')
+  const last=await call('news_archive',confirm(restored))
+  const deletion={...confirm(last),confirm_permanent:true}
+  assert.equal(await call('news_delete',deletion),false)
+  db.exec("UPDATE editorial_api_keys SET scopes=scopes||' articles:delete'")
+  assert.equal(await call('news_delete',{...deletion,confirm_slug:'wrong'}),false)
+  assert.equal((await call('news_delete',deletion)).status,'deleted')
+  assert.equal(await call('news_read',{id}),false)
   const refresh={grant_type:'refresh_token',client_id,refresh_token:credentials.refresh_token}
   const next=await (await token(refresh)).json()
   assert.equal((await token(refresh)).status,400)
