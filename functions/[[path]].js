@@ -1,3 +1,4 @@
+import { newsEndpoint } from '../shared/news-mcp.js';
 import { articleListSelect } from './api/utils/articleList.js';
 import { PUBLIC_SITE_ORIGIN } from './api/utils/site.js';
 import { categoryPages, publicPages, pageMetadata, pageTitle, pageSchema } from '../shared/seo.js';
@@ -66,6 +67,8 @@ async function withPageCanonical(response, pathname, env) {
 }
 
 export async function onRequest(context){
+  const news = await newsEndpoint(context,new URL(context.request.url));
+  if(news) return news;
   const url=new URL(context.request.url); const match=url.pathname.match(/^\/article\/([^/]+)$/); if(!match||!context.env.DB)return withPageCanonical(await context.next(), url.pathname, context.env);
   const article=await context.env.DB.prepare("SELECT a.id,a.slug,c.slug category_slug,a.title,a.summary,a.body_json,a.body_text,a.image_url,a.image_alt,a.published_at,a.updated_at,a.source_text,c.name category_name,CASE WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='시니어 라이프 뉴스' THEN '시니어 라이프 뉴스' ELSE u.name END author_name FROM articles a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.author_id WHERE a.slug=? AND a.status='published' AND a.published_at<=CURRENT_TIMESTAMP").bind(decodeURIComponent(match[1])).first();
   if(!article)return context.next();

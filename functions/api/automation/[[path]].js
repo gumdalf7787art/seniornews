@@ -4,7 +4,7 @@ import { onRequestPost as createArticle } from '../admin/articles/index.js';
 import { onRequestPatch as updateArticle } from '../admin/articles/[id]/index.js';
 import { sourceDisplay, validReview, SCOPES, sha256, approvedKey, articlePayload, articleHash } from '../../../shared/automation.js';
 
-const schema = `CREATE TABLE IF NOT EXISTS editorial_api_keys (
+export const schema = `CREATE TABLE IF NOT EXISTS editorial_api_keys (
  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
  scopes TEXT NOT NULL, requested_at TEXT NOT NULL, pair_expires_at TEXT NOT NULL,
  expires_at TEXT, ip_hash TEXT NOT NULL, approved_by INTEGER REFERENCES users(id),
@@ -50,6 +50,7 @@ async function mediaUpload(context,key) {
   await context.env.DB.prepare('INSERT OR IGNORE INTO media(uploader_id,object_key,url,alt_text,mime_type,size_bytes) VALUES(?,?,?,?,?,?)').bind(key.approved_by,objectKey,url,alt,file.type,file.size).run();
   return json({success:true,url,alt,sha256:hash});
 }
+export const newsKey = Symbol("verified MCP connection");
 export async function onRequest(context) {
   const path = new URL(context.request.url).pathname.replace(/^\/api\/automation\/?/,'').split('/');
   const method=context.request.method;
@@ -58,7 +59,7 @@ export async function onRequest(context) {
     await context.env.DB.prepare(schema).run();
     if(path[0]==='pair' && method==='POST') {
       const d=await body(context.request);
-      if(!/^[a-f0-9]{64}$/.test(d.token_hash||'') || typeof d.name!=='string' || !d.name.trim() || d.name.length>80) return failure('연결 정보 오류');
+      if(!/^[a-f0-9]{64}$/.test(d.token_hash||'') || typeof d.name!=='string' || !d.name.trim() || d.name.startsWith('MCP · ') || d.name.length>80) return failure('연결 정보 오류');
       const ip=await sha256(context.request.headers.get('CF-Connecting-IP')||'unknown');
       const old=await context.env.DB.prepare('SELECT id,pair_expires_at FROM editorial_api_keys WHERE token_hash=?').bind(d.token_hash).first();
       if(old)return json({pair_id:old.id,pair_expires_at:old.pair_expires_at});
@@ -96,7 +97,7 @@ export async function onRequest(context) {
       }
       return failure('지원하지 않는 요청',405);
     }
-    const key=await tokenKey(context);
+    const key=context[newsKey] || await tokenKey(context);
     if(path[0]==='status'&&method==='GET')return json({connected:approvedKey(key),state:!key?'unknown':key.revoked_at?'revoked':key.approved_by?(approvedKey(key)?'active':'expired'):key.pair_expires_at>iso()?'pending':'expired',expires_at:key?.expires_at||null,scopes:key?.scopes||null});
     if(!approvedKey(key))return failure('API 연결 승인·유효기간을 확인하세요',401);
     if(![SCOPES, SCOPES + ' articles:delete'].includes(key.scopes))return failure('권한 범위 오류',403);
