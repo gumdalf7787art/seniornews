@@ -3,7 +3,7 @@
 macOS에 Node.js 22 이상과 Codex CLI를 준비한다. 관리자 비밀번호는 Mac에 전달하지 않는다.
 
 1. node SeniorLife-Director.mjs install 을 실행한다. CLI가 PATH에 없으면 마지막에 codex 실행 파일의 절대 경로를 인수로 추가한다.
-2. 관리자가 https://seniorlifenews.co.kr/admin 의 기사 관리 센터 위 브라우저 없는 기사 API 연결에서 연결 요청 확인을 누른다. Mac의 30분 한정 ID와 전용 권한을 대조하고 해당 ID를 입력한 뒤 연구소장 전용 연결 승인을 누른다. 만료 시 install을 재실행한다.
+2. 관리자가 https://seniorlifenews.co.kr/admin 의 기사 관리 센터 위 브라우저 없는 기사 API 연결에서 연결 요청 확인을 누른다. Mac의 24시간 한정 ID와 전용 권한을 대조하고 해당 ID를 입력한 뒤 연구소장 전용 연결 승인을 누른다. 만료 시 install을 재실행한다.
 3. node SeniorLife-Director.mjs status 로 확인한다. Codex 재시작 후 senior-life-director의 news_categories와 lab_list를 호출한다. 기존 senior-life-news와 혼동하지 않는다.
 4. 공개 가능한 파일만 ~/SeniorLife-Upload 에 복사한다. 파일명만 넘긴다. news_upload는 JPG/PNG/WebP, lab_pdf는 PDF를 공개 저장소에 올린다. 각 10MiB까지 지원한다. 초안 시점에도 첨부 URL은 공개다.
 5. 뉴스는 news_search → news_draft → news_images → news_read → news_publish 순서로 진행한다. 수정은 news_edit와 news_images, 삭제는 news_archive, 복원은 news_restore이다. 최신 content_hash를 expected_hash로 쓰며 발행 지시가 있을 때만 공개한다. news_delete는 보관한 글의 주소 확인과 별도 삭제 권한이 필요하다. 원본 미디어는 보존한다.

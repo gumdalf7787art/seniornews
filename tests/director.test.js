@@ -28,10 +28,18 @@ test('director pairing, attribution, lab lifecycle, attachments and revocation',
   const pair=await (await call('pair',{profile:'director',name:'director test',token_hash:createHash('sha256').update(token).digest('hex')})).json()
   const id=pair.pair_id
   assert.ok(id)
+  const ttl=Date.parse(pair.pair_expires_at)-Date.now()
+  assert.ok(ttl>86400000-5000 && ttl<=86400000)
+  const other=await (await call('pair',{name:'ordinary',token_hash:'a'.repeat(64)})).json()
+  assert.ok(Math.abs(Date.parse(other.pair_expires_at)-Date.now()-1800000)<5000)
   const headers={cookie:'token='+await signJWT({sub:1},env.JWT_SECRET),origin:site,'X-Requested-With':'SeniorNews'}
   const approve={id,confirm_access:true}
   assert.equal((await call('approve',approve,headers)).status,400)
   assert.equal((await call('approve',{...approve,confirm_director:true},headers)).status,200)
+  db.prepare("UPDATE editorial_api_keys SET pair_expires_at='2000-01-01' WHERE id=?").run(id)
+  const active=await (await call('status',undefined,{Authorization:'Bearer '+token})).json()
+  assert.equal(active.connected,true)
+  assert.equal(active.expires_at,null)
   const rpc=async(method,params)=>onRequest({env,request:new Request(site+'/mcp',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({id:1,jsonrpc:'2.0',method,params})})})
   const tool=async(name,args={})=>{
     const r=(await (await rpc('tools/call',{name,arguments:args})).json()).result

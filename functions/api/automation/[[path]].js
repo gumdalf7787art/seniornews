@@ -72,7 +72,7 @@ export async function onRequest(context) {
       const count=await context.env.DB.prepare('SELECT COUNT(*) n FROM editorial_api_keys WHERE requested_at>? AND (ip_hash=? OR approved_by IS NULL)').bind(new Date(Date.now()-3600000).toISOString(),ip).first();
       if(count.n>=10)return failure('연결 요청이 많습니다. 잠시 후 재시도하세요',429);
       const requested=d.profile==='director'?SCOPES+' '+directorScope:SCOPES
-      const id=crypto.randomUUID(),until=future(30*60000);
+      const id=crypto.randomUUID(),until=future(d.profile==='director'?24*60*60000:30*60000);
       await context.env.DB.prepare('INSERT INTO editorial_api_keys(id,token_hash,name,scopes,requested_at,pair_expires_at,expires_at,ip_hash) VALUES(?,?,?,?,?,?,?,?)').bind(id,d.token_hash,d.name,requested,iso(),until,null,ip).run();
       return json({pair_id:id,pair_expires_at:until,scopes:requested},201);
     }
