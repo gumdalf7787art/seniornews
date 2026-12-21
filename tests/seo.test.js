@@ -39,7 +39,7 @@ test('category HTML includes only its published article query, escaped content a
 });
 
 test('sitemap lists public navigation destinations without account or preview pages', async () => {
-  const DB = { prepare: () => ({ all: async () => ({ results: [] }) }) };
+  const DB = { prepare: sql => sql.includes('lab_entries') ? {run:async()=>({}),all:async()=>({results:[]})} : ({ all: async () => ({ results: [] }) }) };
   const body = await (await onRequestGet(context('/sitemap.xml', DB))).text();
   for (const page of publicPages) assert.ok(body.includes(`<loc>https://seniorlifenews.co.kr${page.path}</loc>`));
   for (const privatePath of ['/login', '/admin', '/mypage', '/brand-preview']) assert.ok(!body.includes(privatePath));

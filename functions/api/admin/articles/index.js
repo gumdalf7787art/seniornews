@@ -16,7 +16,7 @@ export async function onRequestGet(context) {
   const auth = await requireUser(context, ['editor', 'admin']);
   if (auth.error) return auth.error;
   const ownOnly = auth.user.role === 'editor';
-  const query = `SELECT a.id,a.title,a.slug,a.summary,a.body_json,a.body_text,a.image_url,a.image_alt,a.source_text,a.status,a.scheduled_at,a.published_at,a.created_at,a.updated_at,c.name category_name,c.slug category_slug,CASE WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='시니어 라이프 뉴스' THEN '시니어 라이프 뉴스' ELSE u.name END author_name FROM articles a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.author_id ${ownOnly ? 'WHERE a.author_id=?' : ''} ORDER BY a.updated_at DESC LIMIT 100`;
+  const query = `SELECT a.id,a.title,a.slug,a.summary,a.body_json,a.body_text,a.image_url,a.image_alt,a.source_text,a.status,a.scheduled_at,a.published_at,a.created_at,a.updated_at,c.name category_name,c.slug category_slug,CASE WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='시니어 라이프 뉴스' THEN '시니어 라이프 뉴스' WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='민성기 연구소장' THEN '민성기 연구소장' ELSE u.name END author_name FROM articles a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.author_id ${ownOnly ? 'WHERE a.author_id=?' : ''} ORDER BY a.updated_at DESC LIMIT 100`;
   const statement = context.env.DB.prepare(query);
   const result = ownOnly ? await statement.bind(auth.user.id).all() : await statement.all();
   return json({ articles: result.results });

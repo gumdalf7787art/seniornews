@@ -10,7 +10,7 @@ const article = {
   image_url: '', author_name: '기자', category_name: '건강',
   published_at: '2026-10-15T00:00:00Z', updated_at: '2026-10-15T00:00:00Z',
 };
-const DB = { prepare: () => ({
+const DB = { prepare: sql => sql.includes('lab_entries') ? {run:async()=>({}),all:async()=>({results:[]})} : ({
   all: async () => ({ results: [article] }),
   bind: () => ({ first: async () => article, all: async () => ({ results: [article] }) }),
 }) };

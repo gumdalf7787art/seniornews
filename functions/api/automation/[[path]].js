@@ -1,3 +1,8 @@
+import * as banners from '../admin/banners/index.js'
+import * as banner from '../admin/banners/[id].js'
+import * as briefings from '../admin/briefings/index.js'
+import * as briefing from '../admin/briefings/[id].js'
+import {director,directorScope,labApi} from '../../../shared/lab.js'
 import { revise } from '../../../shared/news-revision.js'
 import { editArticleImages } from '../../../shared/article-images.js';
 import { json, requireUser, verifyMutationRequest, audit, AUTOMATION_USER } from '../utils/auth.js';
@@ -13,7 +18,7 @@ export const schema = `CREATE TABLE IF NOT EXISTS editorial_api_keys (
 const iso = () => new Date().toISOString();
 const future = ms => new Date(Date.now()+ms).toISOString();
 const failure = (message,status=400) => json({success:false,message},status);
-async function tokenKey(context) {
+export async function tokenKey(context) {
   const match = /^Bearer (sln_[A-Za-z0-9_-]{43})$/.exec(context.request.headers.get('Authorization')||'');
   if (!match) return null;
   const hash = await sha256(match[1]);
@@ -33,7 +38,7 @@ function samePayload(existing,payload,categoryId) {
 }
 async function owned(context,key,id) {
   if (!/^\d+$/.test(id||'')) return null;
-  const a = await context.env.DB.prepare("SELECT * FROM articles WHERE id=? AND author_id=? AND slug LIKE 'newsroom-%'").bind(Number(id),key.approved_by).first();
+  const a = await context.env.DB.prepare("SELECT * FROM articles WHERE id=? AND author_id=? AND (slug LIKE 'newsroom-%' OR ?=1)").bind(Number(id),key.approved_by,key.scopes.includes(directorScope)?1:0).first();
   return a;
 }
 async function mediaUpload(context,key,form) {
@@ -66,9 +71,10 @@ export async function onRequest(context) {
       if(old)return json({pair_id:old.id,pair_expires_at:old.pair_expires_at});
       const count=await context.env.DB.prepare('SELECT COUNT(*) n FROM editorial_api_keys WHERE requested_at>? AND (ip_hash=? OR approved_by IS NULL)').bind(new Date(Date.now()-3600000).toISOString(),ip).first();
       if(count.n>=10)return failure('연결 요청이 많습니다. 잠시 후 재시도하세요',429);
+      const requested=d.profile==='director'?SCOPES+' '+directorScope:SCOPES
       const id=crypto.randomUUID(),until=future(30*60000);
-      await context.env.DB.prepare('INSERT INTO editorial_api_keys(id,token_hash,name,scopes,requested_at,pair_expires_at,expires_at,ip_hash) VALUES(?,?,?,?,?,?,?,?)').bind(id,d.token_hash,d.name,SCOPES,iso(),until,null,ip).run();
-      return json({pair_id:id,pair_expires_at:until,scopes:SCOPES},201);
+      await context.env.DB.prepare('INSERT INTO editorial_api_keys(id,token_hash,name,scopes,requested_at,pair_expires_at,expires_at,ip_hash) VALUES(?,?,?,?,?,?,?,?)').bind(id,d.token_hash,d.name,requested,iso(),until,null,ip).run();
+      return json({pair_id:id,pair_expires_at:until,scopes:requested},201);
     }
     if(['connections','approve','revoke','enable-delete','disable-delete'].includes(path[0])) {
       if(method!=='GET'&&!verifyMutationRequest(context.request))return failure('잘못된 요청',403);
@@ -78,15 +84,17 @@ export async function onRequest(context) {
         return json({connections:rows.results});
       }
       const d=await body(context.request); if(!/^[a-f0-9-]{36}$/.test(d.id||''))return failure('연결 ID 필요');
+      const connection=await context.env.DB.prepare('SELECT scopes FROM editorial_api_keys WHERE id=?').bind(d.id).first()
+      const base=connection?.scopes.includes(directorScope)?SCOPES+' '+directorScope:SCOPES
       if(path[0]==='approve'&&method==='POST'){
-        if(d.confirm_access!==true)return failure('이 PC 연결 승인 확인 필요');
+        if(d.confirm_access!==true||(base!==SCOPES&&d.confirm_director!==true))return failure('이 PC 연결 승인 확인 필요');
         const result=await context.env.DB.prepare('UPDATE editorial_api_keys SET approved_by=?,approved_at=? WHERE id=? AND approved_by IS NULL AND revoked_at IS NULL AND pair_expires_at>?').bind(auth.user.id,iso(),d.id,iso()).run();
         if(result.meta.changes!==1)return failure('연결 요청이 만료되었거나 처리되었습니다',409);
-        await audit(context.env,auth.user.id,'api_connection_approve','api_key',d.id,{scopes:SCOPES});
+        await audit(context.env,auth.user.id,'api_connection_approve','api_key',d.id,{scopes:base});
         return json({success:true});
       }
       if (['enable-delete','disable-delete'].includes(path[0]) && method === 'POST') {
-        const scopes = path[0] === 'enable-delete' ? SCOPES + ' articles:delete' : SCOPES;
+        const scopes = path[0] === 'enable-delete' ? base + ' articles:delete' : base;
         const changed = await context.env.DB.prepare('UPDATE editorial_api_keys SET scopes=? WHERE id=? AND approved_by=? AND revoked_at IS NULL').bind(scopes,d.id,auth.user.id).run();
         if (!changed.meta.changes) return failure('활성 연결 없음',404);
         await audit(context.env,auth.user.id,path[0],'api_key',d.id);
@@ -101,8 +109,23 @@ export async function onRequest(context) {
     const key=context[newsKey] || await tokenKey(context);
     if(path[0]==='status'&&method==='GET')return json({connected:approvedKey(key),state:!key?'unknown':key.revoked_at?'revoked':key.approved_by?(approvedKey(key)?'active':'expired'):key.pair_expires_at>iso()?'pending':'expired',expires_at:key?.expires_at||null,scopes:key?.scopes||null});
     if(!approvedKey(key))return failure('API 연결 승인·유효기간을 확인하세요',401);
-    if(![SCOPES, SCOPES + ' articles:delete'].includes(key.scopes))return failure('권한 범위 오류',403);
+    const isDirector=key.scopes.split(' ').includes(directorScope)
+    const base=isDirector?SCOPES+' '+directorScope:SCOPES
+    if(![base, base + ' articles:delete'].includes(key.scopes))return failure('권한 범위 오류',403);
+    if(path[0]==='lab')return await labApi(context,key,path)
     const user={id:key.approved_by,role:'admin',status:'active'};
+    if(isDirector&&['banners','briefings'].includes(path[0])){
+      const list=path[0]==='banners'?banners:briefings
+      const item=path[0]==='banners'?banner:briefing
+      if(method==='GET')return list.onRequestGet({...context,[AUTOMATION_USER]:user})
+      const d=await body(context.request)
+      if(d.confirm_live!==true)return failure('홈페이지 변경 확인 필요')
+      const sub={...internal(context,user,d),params:{id:path[1]}}
+      if(method==='POST'&&!path[1])return list.onRequestPost(sub)
+      if(method==='PATCH'&&path[1])return item.onRequestPatch(sub)
+      if(method==='DELETE'&&key.scopes.includes('articles:delete')&&d.confirm_id===Number(path[1]))return item.onRequestDelete(sub)
+      return failure('권한 또는 대상 확인 필요',403)
+    }
     if(path[0]==='categories'&&method==='GET')return json({categories:(await context.env.DB.prepare('SELECT id,name,slug FROM categories WHERE is_active=1 ORDER BY display_order').all()).results});
     if(path[0]==='media'&&method==='POST'){
       if(context.request.headers.get('content-type')?.startsWith('application/json')){
@@ -120,7 +143,7 @@ export async function onRequest(context) {
     }
     if(path[0]==='search'&&method==='GET'){
       const q=new URL(context.request.url).searchParams.get('q')||''
-      const rows=await context.env.DB.prepare("SELECT id,title,slug,status,published_at FROM articles WHERE (status='published' AND published_at<=CURRENT_TIMESTAMP OR author_id=? AND slug LIKE 'newsroom-%' AND status IN ('draft','archived')) AND instr(lower(title),lower(?))>0 ORDER BY updated_at DESC LIMIT 30").bind(key.approved_by,q).all()
+      const rows=await context.env.DB.prepare("SELECT id,title,slug,status,published_at FROM articles WHERE (status='published' AND published_at<=CURRENT_TIMESTAMP OR author_id=? AND (slug LIKE 'newsroom-%' OR ?=1) AND status IN ('draft','archived')) AND instr(lower(title),lower(?))>0 ORDER BY updated_at DESC LIMIT 30").bind(key.approved_by,isDirector?1:0,q).all()
       return json({articles:rows.results})
     }
     if(path[0]!=='articles')return failure('경로 없음',404);
@@ -133,7 +156,7 @@ export async function onRequest(context) {
     }
     const d=await body(context.request);
     if(!path[1]&&method==='POST'){
-      const payload=articlePayload(d);
+      const payload=articlePayload(d,isDirector?director:undefined);
       const category=await context.env.DB.prepare('SELECT id FROM categories WHERE slug=? AND is_active=1').bind(payload.category).first();
       if(!category)return failure('활성 카테고리 확인 필요');
       for(const im of d.article.images||[]){if(!await context.env.DB.prepare('SELECT id FROM media WHERE url=? AND uploader_id=?').bind(im.url,key.approved_by).first())return failure('이 계정으로 업로드한 이미지만 사용하세요');}
@@ -207,7 +230,7 @@ export async function onRequest(context) {
     }
     if(method==='PATCH'&&!path[2]){
       if(a.status==='published')return failure('공개·예약 기사는 먼저 예약 해제/편집 절차 확인',409);
-      const payload=articlePayload(d);if(payload.slug!==a.slug)return failure('기사 ID 변경 불가');
+      const payload=articlePayload(d,JSON.parse(a.body_json).editorial?.author_name===director?director:undefined);if(payload.slug!==a.slug)return failure('기사 ID 변경 불가');
       for(const im of d.article.images||[]){if(!await context.env.DB.prepare('SELECT id FROM media WHERE url=? AND uploader_id=?').bind(im.url,key.approved_by).first())return failure('이미지 소유권 확인 필요');}
       return updateArticle({...internal(context,user,payload),params:{id:String(a.id)}});
     }

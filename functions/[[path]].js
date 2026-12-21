@@ -1,3 +1,4 @@
+import {publicLab} from '../shared/lab.js'
 import { newsEndpoint } from '../shared/news-mcp.js';
 import { articleListSelect } from './api/utils/articleList.js';
 import { PUBLIC_SITE_ORIGIN } from './api/utils/site.js';
@@ -69,8 +70,35 @@ async function withPageCanonical(response, pathname, env) {
 export async function onRequest(context){
   const news = await newsEndpoint(context,new URL(context.request.url));
   if(news) return news;
-  const url=new URL(context.request.url); const match=url.pathname.match(/^\/article\/([^/]+)$/); if(!match||!context.env.DB)return withPageCanonical(await context.next(), url.pathname, context.env);
-  const article=await context.env.DB.prepare("SELECT a.id,a.slug,c.slug category_slug,a.title,a.summary,a.body_json,a.body_text,a.image_url,a.image_alt,a.published_at,a.updated_at,a.source_text,c.name category_name,CASE WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='시니어 라이프 뉴스' THEN '시니어 라이프 뉴스' ELSE u.name END author_name FROM articles a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.author_id WHERE a.slug=? AND a.status='published' AND a.published_at<=CURRENT_TIMESTAMP").bind(decodeURIComponent(match[1])).first();
+  const url=new URL(context.request.url)
+  if(context.env.DB&&/^\/lab(?:\/|$)/.test(url.pathname)){
+    const [, ,section,slug]=url.pathname.split('/')
+    const data=await publicLab(context.env.DB,slug)
+    const asset=await context.next()
+    if(!data||(slug&&data.item.section!==section))return new Response('게시글을 찾을 수 없습니다',{status:404,headers:{'Content-Type':'text/plain;charset=utf-8'}})
+    if(!asset.headers.get('content-type')?.includes('text/html'))return asset
+    let html=await asset.text()
+    const info=JSON.stringify({path:url.pathname,...data}).replaceAll('<','\\u003c')
+    const item=data.item
+    const canonical=PUBLIC_SITE_ORIGIN+url.pathname
+    const title=(item?item.title+' | ':'')+'시니어 라이프 연구소'
+    html=html.replace(/<title>.*?<\/title>/,()=>'<title>'+escapeHtml(title)+'</title>')
+    html=replaceMeta(html,'og:title',title,true)
+    html=replaceMeta(html,'og:url',canonical,true)
+    if(item){
+      html=replaceMeta(html,'description',item.summary)
+      html=replaceMeta(html,'og:description',item.summary,true)
+      if(item.hero)html=replaceMeta(html,'og:image',item.hero.url,true)
+    }
+    const content=item?'<article><h1>'+escapeHtml(item.title)+'</h1><p>'+escapeHtml(item.author)+'</p><p>'+escapeHtml(item.body)+'</p>'+(item.pdf?'<a href="'+escapeHtml(item.pdf)+'">PDF 내려받기</a>':'')+'</article>':
+      data.items.filter(i=>!section||i.section===section).map(i=>'<p><a href="'+escapeHtml(i.url)+'">'+escapeHtml(i.title)+'</a></p>').join('')
+    html=html.replace('</head>',()=>'<link rel="canonical" href="'+escapeHtml(canonical)+'"><script id="lab-initial" type="application/json">'+info+'</script></head>').replace('<div id="root"></div>',()=>'<div id="root">'+content+'</div>')
+    const headers=new Headers(asset.headers)
+    headers.delete('Content-Length'); headers.delete('ETag');headers.set('Cache-Control','no-store')
+    return new Response(html,{headers})
+  }
+  const match=url.pathname.match(/^\/article\/([^/]+)$/); if(!match||!context.env.DB)return withPageCanonical(await context.next(), url.pathname, context.env);
+  const article=await context.env.DB.prepare("SELECT a.id,a.slug,c.slug category_slug,a.title,a.summary,a.body_json,a.body_text,a.image_url,a.image_alt,a.published_at,a.updated_at,a.source_text,c.name category_name,CASE WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='시니어 라이프 뉴스' THEN '시니어 라이프 뉴스' WHEN json_valid(a.body_json) AND json_extract(a.body_json,'$.editorial.author_name')='민성기 연구소장' THEN '민성기 연구소장' ELSE u.name END author_name FROM articles a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.author_id WHERE a.slug=? AND a.status='published' AND a.published_at<=CURRENT_TIMESTAMP").bind(decodeURIComponent(match[1])).first();
   if(!article)return context.next();
   let editorial = {}; try { editorial = JSON.parse(article.body_json || '{}').editorial || {}; } catch { /* Legacy content */ }
   const seoTitle = editorial.seo_title || article.title; const description = editorial.meta_description || article.summary;

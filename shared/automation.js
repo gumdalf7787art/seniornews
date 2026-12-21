@@ -7,7 +7,7 @@ export function approvedKey(key, now = new Date().toISOString()) {
   return !!key && !!key.approved_by && !key.revoked_at && (!key.expires_at || key.expires_at > now) && key.user_status === 'active' && key.user_role === 'admin';
 }
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
-export function articlePayload(data) {
+export function articlePayload(data,byline='시니어 라이프 뉴스') {
   const a = data.article;
   if (!/^[a-z0-9][a-z0-9-]{2,79}$/.test(data.external_id || '')) throw new Error('external_id: 소문자 영문·숫자·하이픈 3~80자');
   if (!a || a.author !== '시니어 라이프 뉴스') throw new Error('작성자 표기 확인 필요');
@@ -27,7 +27,7 @@ export function articlePayload(data) {
   const hero = images.find(im => im.url === a.hero_image);
   const content = a.body.split(/\n{2,}/).filter(Boolean).map(text => ({type:text.startsWith('## ')?'sectionTitle':'paragraph',text:text.replace(/^## /,''),html:esc(text.replace(/^## /,'')),...(text.startsWith('## ')?{attrs:{variant:'bar'}}:{})}));
   for (const im of images.filter(im => im.url !== a.hero_image)) content.push({type:'image',attrs:{src:im.url,alt:im.alt,caption:im.caption}});
-  const editorial = {author_name:'시니어 라이프 뉴스',article_id:data.external_id,automation:true,test_only:data.test_only===true,seo_title:String(a.seo_title||a.title),meta_description:String(a.meta_description||a.summary),subtitle:String(a.subtitle||''),tags:Array.isArray(a.tags)?a.tags:[],hero_caption:hero?.caption||'',source_display:sourceDisplay(a.source_display || [],a.sources)};
+  const editorial = {author_name:byline,article_id:data.external_id,automation:true,test_only:data.test_only===true,seo_title:String(a.seo_title||a.title),meta_description:String(a.meta_description||a.summary),subtitle:String(a.subtitle||''),tags:Array.isArray(a.tags)?a.tags:[],hero_caption:hero?.caption||'',source_display:sourceDisplay(a.source_display || [],a.sources)};
   return {title:a.title.trim(),slug:'newsroom-'+data.external_id,summary:a.summary.trim(),category:a.cms_category,body_json:JSON.stringify({type:'doc',version:2,editorial,content}),body_text:content.filter(b=>b.type!=='image').map(b=>b.text).join('\n\n'),image_url:hero?.url||null,image_alt:hero?.alt||null,source_text:a.sources.join('\n'),status:'draft'};
 }
 export async function articleHash(a) {
