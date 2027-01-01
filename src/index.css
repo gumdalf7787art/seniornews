@@ -138,6 +138,7 @@ a[href="/article/newsroom-founding-message-20270101"] > img { object-position: 5
 .lead-main img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
 .lead-main h1 { font-size: clamp(31px, 4.3vw, 48px); line-height: 1.2; letter-spacing: -2px; margin: 18px 0 12px; }
 .summary { color: var(--ink-subtle); font-size: 18px; margin: 0; }
+.lead-main .founding-summary { margin: 12px 0 0; color: var(--ink-subtle); font-size: clamp(17px, 1.4vw, 18px); line-height: 1.7; word-break: keep-all; }
 .meta { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 14px; margin-top: 15px; }
 .hero-side-column { display: grid; align-content: start; gap: 22px; }
 .side-news { display: grid; }

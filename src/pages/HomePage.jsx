@@ -1,4 +1,4 @@
-import { foundingSlug, homeLead } from '../../shared/homeLead.js';
+import { foundingSlug, foundingSummary, homeLead } from '../../shared/homeLead.js';
 import { publicPages } from '../../shared/seo.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -47,6 +47,7 @@ export default function HomePage() {
             <span className="eyebrow">{categoryName(lead.category)}</span>
             <h1><Link to={`/article/${lead.slug}`}>{lead.title}</Link></h1>
             <p className="summary">{lead.summary}</p>
+            {lead.slug === foundingSlug && <p className="founding-summary">{foundingSummary}</p>}
             <div className="meta"><span>{lead.author}</span><time>{lead.publishedAt}</time></div>
           </article>
           <div className="hero-side-column">

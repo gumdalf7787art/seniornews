@@ -1,6 +1,6 @@
 import {publicLab} from '../shared/lab.js'
 import { newsEndpoint } from '../shared/news-mcp.js';
-import { homeLead } from '../shared/homeLead.js';
+import { foundingSlug, foundingSummary, homeLead } from '../shared/homeLead.js';
 import { homeArticles } from './api/utils/articleList.js';
 import { PUBLIC_SITE_ORIGIN } from './api/utils/site.js';
 import { categoryPages, publicPages, pageMetadata, pageTitle, pageSchema } from '../shared/seo.js';
@@ -49,7 +49,8 @@ async function withPageCanonical(response, pathname, env) {
           if (lead) {
             const img = lead.image_url ? `<img src="${escapeHtml(lead.image_url)}" alt="${escapeHtml(lead.image_alt || '')}" width="1600" height="900" fetchpriority="high">` : '';
             const href = '/article/' + encodeURIComponent(lead.slug);
-            leadPreview = `<div class="section-heading"><h2>오늘의 주요 뉴스</h2></div><div class="lead-grid"><article class="lead-main"><a href="${href}">${img}</a><span class="eyebrow">${escapeHtml(lead.category_name)}</span><h1><a href="${href}">${escapeHtml(lead.title)}</a></h1><p class="summary">${escapeHtml(lead.summary)}</p></article></div>`;
+            const intro = lead.slug === foundingSlug ? `<p class="founding-summary">${escapeHtml(foundingSummary)}</p>` : '';
+            leadPreview = `<div class="section-heading"><h2>오늘의 주요 뉴스</h2></div><div class="lead-grid"><article class="lead-main"><a href="${href}">${img}</a><span class="eyebrow">${escapeHtml(lead.category_name)}</span><h1><a href="${href}">${escapeHtml(lead.title)}</a></h1><p class="summary">${escapeHtml(lead.summary)}</p>${intro}</article></div>`;
           }
         }
         articles = result.results.map((item) => `<article><h2><a href="/article/${encodeURIComponent(item.slug)}">${escapeHtml(item.title)}</a></h2><p>${escapeHtml(item.summary)}</p></article>`).join('');
