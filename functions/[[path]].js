@@ -1,6 +1,7 @@
 import {publicLab} from '../shared/lab.js'
 import { newsEndpoint } from '../shared/news-mcp.js';
-import { articleListSelect } from './api/utils/articleList.js';
+import { homeLead } from '../shared/homeLead.js';
+import { homeArticles } from './api/utils/articleList.js';
 import { PUBLIC_SITE_ORIGIN } from './api/utils/site.js';
 import { categoryPages, publicPages, pageMetadata, pageTitle, pageSchema } from '../shared/seo.js';
 
@@ -38,11 +39,13 @@ async function withPageCanonical(response, pathname, env) {
     if (env.DB && (pathname === '/' || pathname.startsWith('/category/'))) {
       const category = pathname.startsWith('/category/') ? page.slug : null;
       try {
-        const select = category ? 'SELECT a.slug,a.title,a.summary FROM articles a JOIN categories c ON c.id=a.category_id' : articleListSelect;
-        const result = await env.DB.prepare(`${select} WHERE a.status='published' AND a.published_at<=CURRENT_TIMESTAMP${category ? ' AND c.slug=?' : ''} ORDER BY a.published_at DESC,a.id DESC LIMIT 30`).bind(...(category ? [category] : [])).all();
+        const select = 'SELECT a.slug,a.title,a.summary FROM articles a JOIN categories c ON c.id=a.category_id';
+        const result = category
+          ? await env.DB.prepare(`${select} WHERE a.status='published' AND a.published_at<=CURRENT_TIMESTAMP AND c.slug=? ORDER BY a.published_at DESC,a.id DESC LIMIT 30`).bind(category).all()
+          : { results: await homeArticles(env.DB) };
         if (!category) {
           html = withInitialData(html, { path: pathname, articles: result.results });
-          const lead = result.results.find(item => item.is_featured) || result.results[0];
+          const lead = homeLead(result.results);
           if (lead) {
             const img = lead.image_url ? `<img src="${escapeHtml(lead.image_url)}" alt="${escapeHtml(lead.image_alt || '')}" width="1600" height="900" fetchpriority="high">` : '';
             const href = '/article/' + encodeURIComponent(lead.slug);

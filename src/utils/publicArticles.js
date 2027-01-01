@@ -46,7 +46,7 @@ let homeList = initial?.path === '/' && Array.isArray(initial.articles) ? rememb
 let fetchedAt = Date.now();
 export const recentHomeList = () => Date.now() - fetchedAt < 60000 ? homeList : null;
 export async function fetchPublishedArticles(params = {}) {
-  const isHome = params.limit === 30 && Object.keys(params).length === 1;
+  const isHome = params.home === 1 && params.limit === 30 && Object.keys(params).length === 2;
   if (isHome && recentHomeList()) return homeList;
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {

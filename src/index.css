@@ -133,6 +133,7 @@ main { flex: 1; }
 .section-heading h1, .section-heading h2 { font-size: clamp(27px, 4vw, 36px); line-height: 1.2; margin: 0; letter-spacing: -1.5px; }
 .section-heading a { color: var(--green-700); font-weight: 700; }
 .lead-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 30px; margin-bottom: 58px; }
+a[href="/article/newsroom-founding-message-20270101"] > img { object-position: 50% 25%; }
 .lead-main { border-bottom: 1px solid var(--line); padding-bottom: 20px; }
 .lead-main img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
 .lead-main h1 { font-size: clamp(31px, 4.3vw, 48px); line-height: 1.2; letter-spacing: -2px; margin: 18px 0 12px; }

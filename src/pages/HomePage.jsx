@@ -1,3 +1,4 @@
+import { foundingSlug, homeLead } from '../../shared/homeLead.js';
 import { publicPages } from '../../shared/seo.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -18,7 +19,7 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    fetchPublishedArticles({ limit: 30 }).then(items => { if (active) setArticles(items); })
+    fetchPublishedArticles({ limit: 30, home: 1 }).then(items => { if (active) setArticles(items); })
       .catch(error => { if (active) setError(error.message); }).finally(() => { if (active) setLoading(false); });
     for (const [key, update] of [['banners', setBanners], ['briefings', setBriefings]]) {
       fetch(`/api/${key}`).then(r => r.ok ? r.json() : {}).then(data => { if (active) update(data[key] || []); }).catch(() => {});
@@ -26,9 +27,9 @@ export default function HomePage() {
     return () => { active = false; };
   }, []);
 
-  const lead = articles.find((article) => article.is_featured) || articles[0];
+  const lead = homeLead(articles);
   const side = useMemo(() => articles.filter((article) => article.id !== lead?.id).slice(0, 3), [articles, lead]);
-  const latest = articles.slice(0, 3);
+  const latest = articles.filter(item => item.slug !== foundingSlug).slice(0, 3);
   const popular = useMemo(() => [...articles].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5), [articles]);
 
   if (loading) return <div className="container admin-loading"><LoaderCircle className="spin" />공개 기사를 불러오는 중입니다.</div>;
@@ -39,7 +40,7 @@ export default function HomePage() {
     <div className="container">
       <p className="news-intro">{publicPages[0].description}</p>
       <section aria-labelledby="today-heading">
-        <div className="section-heading"><h2 id="today-heading">오늘의 주요 뉴스</h2><span className="eyebrow">{lead.publishedAt?.slice(0, 10)}</span></div>
+        <div className="section-heading"><h2 id="today-heading">오늘의 주요 뉴스</h2><span className="eyebrow">{lead.slug === foundingSlug ? '창간사' : lead.publishedAt?.slice(0, 10)}</span></div>
         <div className="lead-grid">
           <article className="lead-main">
             <Link to={`/article/${lead.slug}`}>{lead.image && <img src={lead.image} alt={lead.imageAlt} fetchPriority="high" decoding="async" width="1600" height="900" sizes="(max-width: 767px) calc(100vw - 32px), 760px" />}</Link>
